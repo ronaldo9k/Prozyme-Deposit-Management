@@ -854,7 +854,7 @@ footer{text-align:center;font-size:11px;color:#9aa7ba;padding:16px 10px 30px}
  *   · 키(FZ_KEY)는 기본 ''. 서버(Code.gs authKey_)는 API_KEY 속성이 비어 있으면 통과.
  *   · 주소를 바꿀 때는 이 한 줄만 고쳐서 다시 올리면 된다.
  * ══════════════════════════════════════════════════════════════════════════════ */
-var GAS_URL='https://script.google.com/macros/s/AKfycbxZJUtSmiae9NrKjtRK5bwYLnqpUVbjZ8ak7NzIYm1W_ZJb4ITbPGC4EzDuCVrPQU0pCA/exec';
+var GAS_URL='https://script.google.com/macros/s/AKfycbztlC_WTzbma4jlp7hQdZEHduyT3hzF7oKDwRGKIG7uwC3JI_6TdztUBQbc7NmE1GBFGw/exec';
 var FZ_KEY='01083306044';
 var S = { url: GAS_URL, key: FZ_KEY };
 var DATE_NH_START='2026-11-07', DATE_NOTION_START='2025-12-29';
@@ -1066,7 +1066,10 @@ function loadReview(){
     '<button class="btn ghost sm" id="rvShowDone">처리완료 항목 보기</button>'+
     '<button class="btn sm" id="rvRecover" style="background:#e8890c">🛠 반영실패 후처리 복구</button>'+
     '<button class="btn sm" style="background:#b3261e" id="rvPickPurge">선택 폐기</button>'+
-    '<button class="btn sm" style="background:#5a6b85" id="rvPurgeOld">11/07 이전 통장누락 일괄 폐기</button></div>';
+    '<button class="btn sm" style="background:#5a6b85" id="rvPurgeOld">11/07 이전 통장누락 일괄 폐기</button>'+
+    /* ★ v10.0 최종 [추가요청] 설정 탭의 🧮 버튼을 검토큐에도 동일하게 (음영·아이콘 동일) */
+    '<button class="btn sm" style="background:#0f766e" id="rvBalRecalc">🧮 01_입출금_RAW-거래후잔액 재계산</button></div>'+
+    '<div id="rvBalRecalcBox"></div>';
   /* ★ v10.0 최종 : 복구 버튼 안내 — 시트 메뉴와 완전히 같은 기능을 웹앱에서 1클릭 */
   if($('rvRecover')) $('rvRecover').title='상태=처리인데 노션 성공 기록(09 검증=OK)이 없는 건만 「재반영대기」로 되살립니다. 진짜 기록된 건은 절대 건드리지 않습니다.';
   $('reviewBody').innerHTML='<div class="empty">불러오는 중…</div>';
@@ -1665,7 +1668,7 @@ function loadSysStatus(){
     h+='<div class="row"><div><div class="t">RAW 월별 아카이브 후보</div><div class="s">'+
         (arch.length? esc(arch.join(', '))+' <b>('+arch.length+'개월)</b>' : '없음 (최근 13개월 이내)')+
         '</div></div><div><span class="tag '+(arch.length?'warn':'mute')+'" style="font-size:12px;padding:5px 10px">'+(arch.length? arch.length+'개월':'정상')+'</span></div></div>';
-    h+='<div class="row"><div><div class="t">잔액 이상</div><div class="s">최근 30일 중 이상이 있었던 날 '+v9num(b.badDays)+'일'+(b.last?(' · 마지막 '+esc(b.last)):'')+' · 잔액이상 '+(m.caseTo?esc(m.caseTo):'메일')+' 로 2일 연속 시 자동 알림</div></div><div>'+
+    h+='<div class="row"><div><div class="t">잔액 이상</div><div class="s">지금 남아 있는 잔액 이상 <b>'+v9num(b.open)+'건</b> · 최근 30일 중 이상이 있었던 날 '+v9num(b.badDays)+'일'+(b.last?(' · 마지막 '+esc(b.last)):'')+' · 새로 생긴 건만 '+(m.caseTo?esc(m.caseTo):'메일')+' 로 <b>1번</b> 알림 (같은 건 반복 없음)</div></div><div>'+
         (Number(b.badDays)>0? '<span class="tag warn" style="font-size:12px;padding:5px 10px">확인 필요</span>' : '<span class="tag ok" style="font-size:12px;padding:5px 10px">이상 없음</span>')+'</div></div>';
     h+='<div class="row"><div><div class="t">실행 모드 · 안전장치</div><div class="s">'+esc(data.mode||'-')+' · DRY_RUN '+(data.dryRun?'TRUE(쓰지 않음)':'FALSE')+' · MAIL_MODE '+esc(m.mode||'-')+'</div></div><div><span class="tag mute" style="font-size:12px;padding:5px 10px">'+esc(data.ver||'')+'</span></div></div>';
     h+='<div class="note" style="margin-top:8px"><b>판단 기준</b> — 「마지막 노션 동기화」가 <b>6시간</b>을 넘으면 노란색, <b>24시간</b>을 넘으면 빨간색입니다. 빨간색이면 [↻ 노션 지금 동기화] 를 누르세요. (자동으로는 24시간에 한 번만 당겨옵니다)</div>';
@@ -1715,8 +1718,8 @@ function archivePreview(){
 function balAlarmCheck(){
   jsonp({action:'balance_alarm_check', dry:'1'}, function(err,data){
     if(err||!data||!data.ok){ toast('실패: '+((err&&err.message)||'')); return; }
-    if(!data.days){ toast('최근 30일 잔액 이상 0일 — 정상입니다'); return; }
-    toast('잔액 이상 '+v9num(data.days)+'일 · 최장 연속 '+v9num(data.streak)+'일 · 마지막 '+esc(data.last||''));
+    if(!data.total){ toast('지금 남아 있는 잔액 이상 0건 — 정상입니다'); return; }
+    toast('잔액 이상 지금 '+v9num(data.total)+'건 (새로 생긴 '+v9num(data.fresh)+'건) · 이번 실행 메일 '+((data.mailed)?'발송':'없음('+esc(data.reason||'')+')'));
   });
 }
 
@@ -2290,6 +2293,25 @@ function bind(){
     if(t.id==='rvPickApprove'){ doBatch('approve','picked',rvIds()); return; }
     if(t.id==='rvPickPurge'){ doPurge(rvIds(),'picked'); return; }
     if(t.id==='rvPurgeOld'){ doPurge([], 'before_nh'); return; }
+    /* ★ v10.0 최종 [추가요청] 검토큐 탭 🧮 거래후잔액 재계산 — 설정 탭 버튼과 완전히 같은 동작 */
+    if(t.id==='rvBalRecalc'){
+      if(!confirm('01_입출금_RAW 전체를 처음부터 (거래일시 시간순) 다시 계산해\n「비고」잔액 판정과 「잔액연속」 표시를 정정합니다.\n\n※ 통장 원문 「거래후잔액」 값은 1원도 바꾸지 않습니다.\n※ 시간순으로 계산해도 맞지 않는 구간(진짜 누락·중복)은 그대로 불일치로 남습니다.\n\n진행할까요?')) return;
+      var bx=$('rvBalRecalcBox'); if(bx) bx.innerHTML='<div class="empty">재계산 중… (RAW 전체 행을 시간순으로 검사)</div>';
+      jsonp({action:'raw_balance_recalc'}, function(err,data){
+        if(err||!data||!data.ok){ if(bx) bx.innerHTML='<div class="badbox">실패 · '+esc((err&&err.message)||(data&&data.msg)||'')+'</div>'; return; }
+        var h='<div class="okbox"><b>재계산 완료</b> — 전체 '+won(data.rows||0)+'행 중 '+won(data.checked||0)+'행 판정 · 판정갱신 '+won(data.changed||0)+'행 (통장 원문 거래후잔액은 무변경)</div>'+
+          '<div class="tw" style="margin-top:10px"><table><thead><tr><th>항목</th><th class="n">건수</th></tr></thead><tbody>'+
+          '<tr><td>일치 (시간순 기준)</td><td class="n">'+won((data.checked||0)-(data.bad||0))+'</td></tr>'+
+          '<tr><td>불일치 — 진짜 누락·중복 가능 (강제로 맞추지 않음)</td><td class="n">'+won(data.bad||0)+'</td></tr>'+
+          '<tr><td>수신역전 행 (알림이 늦게 도착해 행 순서가 어긋난 것 — 이번 재계산으로 자동 정정)</td><td class="n">'+won(data.ooo||0)+'</td></tr>'+
+          '</tbody></table></div>'+
+          (data.oooList&&data.oooList.length?'<div class="note" style="margin-top:8px"><b>수신역전 행</b> — 아래 행들은 알림이 늦게 도착해 RAW 행 순서와 거래일시 순서가 어긋났던 행입니다 (이번 오탐의 원인):<br>'+data.oooList.map(esc).join('<br>')+'</div>':'')+
+          '<div class="note" style="margin-top:8px">불일치가 남아 있으면 그 구간은 계산 문제가 아니라 <b>진짜 누락(출금 포함) 또는 중복</b> 입니다. [통장 대조] 에서 농협 거래내역 엑셀을 올려 누락 건을 확인하세요.</div>';
+        if(bx) bx.innerHTML=h; toast('거래후잔액 재계산 완료');
+        if(window.loadRaw) loadRaw(); if(window.loadKpi) setTimeout(loadKpi,700);
+      });
+      return;
+    }
     if(t.classList.contains('rvOne')){ doBatch('approve','picked',[t.dataset.id]); return; }
     if(t.id==='btnCandRefresh'){ loadPayer(); toast('새로고침'); return; }
     if(t.id==='btnCandChkAll'){ document.querySelectorAll('.ckck').forEach(function(c){ c.checked=true; }); return; }
@@ -4022,6 +4044,8 @@ if ($('btnPassHist')) $('btnPassHist').onclick = loadPassHist;
 
 })();
 </script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79","spa":2}' crossorigin="anonymous"></script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79","spa":2}' crossorigin="anonymous"></script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79","spa":2}' crossorigin="anonymous"></script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79","spa":2}' crossorigin="anonymous"></script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79","spa":2}' crossorigin="anonymous"></script>
