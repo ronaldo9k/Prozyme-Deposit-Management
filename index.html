@@ -888,7 +888,7 @@ footer{text-align:center;font-size:11px;color:#9aa7ba;padding:16px 10px 30px}
  *   · 키(FZ_KEY)는 기본 ''. 서버(Code.gs authKey_)는 API_KEY 속성이 비어 있으면 통과.
  *   · 주소를 바꿀 때는 이 한 줄만 고쳐서 다시 올리면 된다.
  * ══════════════════════════════════════════════════════════════════════════════ */
-var GAS_URL='https://script.google.com/macros/s/AKfycbxjPaL3oPcFsEqeq9_tOFxRqoyof3bVNrvBXBUX5qxOTRxPW_5sBkLOZ5kxWTFOIA28ZQ/exec';
+var GAS_URL='https://script.google.com/macros/s/AKfycbzcYm3gLc4nfYgmt0h8ogRN-tRGcJZMYGeVxL8b-VAmS-uL6OgF3R1x0MJIVNoiHNZMUg/exec';
 var FZ_KEY='01083306044';
 var S = { url: GAS_URL, key: FZ_KEY };
 var DATE_NH_START='2026-11-07', DATE_NOTION_START='2025-12-29';
@@ -4128,17 +4128,19 @@ if ($('btnPassHist')) $('btnPassHist').onclick = loadPassHist;
 
 
 })();
-/* ════════ ★ v10.0-MD [수동페이지분배] — 추가 전용 (기존 함수 무변경) ════════ */
-var MDT={rows:[],clients:[],cur:null,pick:{}};
+
+/* ════════ ★ v10.0-MD [수동페이지분배] v2 — 검색 + 배분 미리보기 ════════ */
+var MDT={rows:[],clients:[],cur:null,pick:{},q:'',prev:null};
 function loadMdist(){ mdRefresh(); }
 function mdRefresh(){
   jsonp({action:'md_list'},function(err,data){
     if(err||!data||!data.ok){ $('mdListBody').innerHTML='<div class="badbox">'+esc((err&&err.message)||(data&&data.msg)||'실패')+'</div>'; return; }
     MDT.rows=data.rows||[];
-    var h='<table><thead><tr><th>분배ID</th><th>상태</th><th>거래일시</th><th>입금자명</th><th class="n">금액</th><th>거래처(메모)</th><th class="n">분배금액</th><th>메모</th><th></th></tr></thead><tbody>';
+    var h='<table><thead><tr><th>분배ID</th><th>상태</th><th>거래일시</th><th>입금자명</th><th class="n">금액</th><th>거래처</th><th class="n">분배금액</th><th>메모</th><th></th></tr></thead><tbody>';
     if(!MDT.rows.length) h+='<tr><td colspan="9" class="empty">이관된 입금이 없습니다 — [검토큐]에서 건을 체크하고 [📥 수동페이지분배 이관]을 누르세요</td></tr>';
     MDT.rows.forEach(function(r){
-      h+='<tr><td class="mono">'+esc(r.id)+'</td><td>'+esc(r.status)+'</td><td>'+esc(String(r.tx).slice(0,16))+'</td><td>'+esc(r.name)+'</td><td class="n">'+won(r.amount)+'</td><td>'+esc(r.client||'-')+'</td><td class="n">'+(r.dist?won(r.dist):'-')+'</td><td class="small">'+esc(r.memo||'')+'</td><td>';
+      var st=r.status==='대기'?esc(r.status):(r.status==='부분완료'?'<b style="color:#b45309">부분완료</b>':'<b style="color:#0f766e">'+esc(r.status)+'</b>');
+      h+='<tr><td class="mono">'+esc(r.id)+'</td><td>'+st+'</td><td>'+esc(String(r.tx).slice(0,16))+'</td><td>'+esc(r.name)+'</td><td class="n">'+won(r.amount)+'</td><td>'+esc(r.client||'-')+'</td><td class="n">'+(r.dist?won(r.dist):'-')+'</td><td class="small">'+esc(r.memo||'')+'</td><td>';
       if(r.status==='대기') h+='<button class="btn sm" onclick="mdOpen(\''+esc(r.id)+'\')">분배</button> <button class="btn ghost sm" onclick="mdDel(\''+esc(r.id)+'\')">삭제</button>';
       h+='</td></tr>';
     });
@@ -4150,61 +4152,130 @@ function mdDel(id){
   if(!confirm('이 대기 건을 삭제할까요? (검토큐 원본은 그대로 남습니다)')) return;
   post({action:'md_del',mdId:id},function(err,data){ toast((data&&data.msg)||(err&&err.message)||'실패'); mdRefresh(); });
 }
+function mdNorm(s){ return String(s==null?'':s).replace(/\(주\)|\(유\)|주식회사|유한회사|㈜/g,'').replace(/\s+/g,'').toLowerCase(); }
 function mdOpen(id){
   var md=MDT.rows.filter(function(r){ return r.id===id; })[0]; if(!md) return;
-  MDT.cur=md; MDT.pick={};
+  MDT.cur=md; MDT.pick={}; MDT.q=''; MDT.prev=null;
   jsonp({action:'md_pages'},function(err,data){
     if(err||!data||!data.ok){ toast('페이지 목록 실패: '+((data&&data.msg)||'')); return; }
     MDT.clients=data.clients||[];
-    var h='<div style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:99" onclick="mdClose()"><div style="position:fixed;top:4vh;left:50%;transform:translateX(-50%);width:min(960px,94vw);max-height:90vh;overflow:auto;background:#fff;border-radius:14px;padding:16px;z-index:100" onclick="event.stopPropagation()">'+
-      '<h2 style="margin:0 0 6px">수동페이지 분배 <span>입금 '+won(md.amount)+'원 · '+esc(md.name)+'</span></h2>'+
-      '<div class="note" style="margin-bottom:8px">① 거래처를 고르면 그 거래처의 <b>입금일자가 비어 있는</b> 미수 페이지가 나옵니다(노션 표기 그대로). ② 체크하면 금액이 페이지 잔액으로 자동 채워집니다. ③ 한 페이지만 잔액보다 적게 채울 수 있습니다(부분적립 → 잔액 입금 시 자동 완납).</div>'+
-      '<div class="f"><select class="sm" id="mdClient" style="min-width:260px"><option value="">— 거래처 선택 —</option>'+MDT.clients.map(function(c){ return '<option value="'+esc(c.client)+'">'+esc(c.client)+' (미수 '+won(c.openAmt)+' · '+c.cnt+'건)</option>'; }).join('')+'</select>'+
+    var h='<div style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:99" onclick="mdClose()"><div style="position:fixed;top:4vh;left:50%;transform:translateX(-50%);width:min(1000px,96vw);max-height:92vh;overflow:auto;background:#fff;border-radius:14px;padding:16px;z-index:100" onclick="event.stopPropagation()">'+
+      '<h2 style="margin:0 0 6px">수동페이지 분배 <span>입금 '+won(md.amount)+'원 · '+esc(md.name)+' · '+esc(String(md.tx).slice(0,16))+'</span></h2>'+
+      '<div class="note" style="margin-bottom:8px">① 검색창에 거래처 이름 일부(<b>예: 함스</b>)를 치면 <b>입금일자(도장)가 비어 있는 영수증</b>이 쫙 나옵니다. ② 영수증을 체크하고 <b>[🔎 배분 미리보기]</b> → 컴퓨터가 “이 돈은 이 영수증에 이만큼씩” <b>계산만</b> 해서 보여줍니다(아무것도 안 바뀜). ③ 마음에 들면 <b>[✅ 분배 실행]</b>. <span style="color:#b45309">검색어를 바꾸면 체크가 풀립니다.</span></div>'+
+      '<div class="f"><input class="sm" id="mdQ" placeholder="거래처 검색 (예: 함스)" style="min-width:280px" autocomplete="off">'+
       '<button class="btn ghost sm" onclick="mdClose()">닫기</button></div>'+
       '<div id="mdPages" style="margin-top:8px"></div>'+
-      '<div class="f" style="margin-top:10px;justify-content:space-between;align-items:center"><div id="mdSum" class="okbox" style="margin:0">선택 합계 0원</div>'+
-      '<button class="btn" id="btnMdExec" onclick="mdExec()">✅ 분배 실행</button></div></div></div>';
+      '<div class="f" style="margin-top:10px;justify-content:space-between;align-items:center"><div id="mdSum" class="okbox" style="margin:0">영수증을 체크하세요</div>'+
+      '<span><button class="btn sm" id="btnMdPrev" style="background:#2563eb;color:#fff" onclick="mdPreview()">🔎 배분 미리보기</button> '+
+      '<button class="btn" id="btnMdExec" onclick="mdExec()" disabled style="opacity:.45">✅ 분배 실행</button></span></div>'+
+      '<div id="mdPrevBox" style="margin-top:10px"></div></div></div>';
     var ov=document.createElement('div'); ov.id='mdModal'; ov.innerHTML=h; document.body.appendChild(ov);
-    $('mdClient').onchange=mdRenderPages;
+    $('mdQ').oninput=function(){ MDT.q=this.value||''; MDT.pick={}; MDT.prev=null; $('mdPrevBox').innerHTML=''; mdDisable(); mdRenderPages(); };
+    mdRenderPages();
   });
 }
 function mdClose(){ var m=$('mdModal'); if(m) m.remove(); }
+function mdDisable(){ var b=$('btnMdExec'); if(b){ b.disabled=true; b.style.opacity='.45'; } }
+function mdEnable(){ var b=$('btnMdExec'); if(b){ b.disabled=false; b.style.opacity='1'; } }
+function mdPicked(){ var a=[]; for(var k in MDT.pick){ if(MDT.pick[k].checked) a.push(k); } return a; }
 function mdRenderPages(){
-  var c=$('mdClient').value; var box=$('mdPages');
-  if(!c){ box.innerHTML='<div class="empty">거래처를 선택하세요</div>'; mdSum(); return; }
-  var g=MDT.clients.filter(function(x){ return x.client===c; })[0];
-  if(!g||!g.pages.length){ box.innerHTML='<div class="empty">이 거래처의 미수 페이지가 없습니다</div>'; mdSum(); return; }
-  var h='<table><thead><tr><th>선택</th><th>거래처</th><th>납품일자</th><th class="n">미수금액</th><th class="n">출고량</th><th class="n">분배금액</th><th>페이지ID</th></tr></thead><tbody>';
-  g.pages.forEach(function(p){
-    MDT.pick[p.pageId]=MDT.pick[p.pageId]||{checked:false,amount:p.amt};
-    h+='<tr><td><input type="checkbox" class="mdck" '+(MDT.pick[p.pageId].checked?'checked':'')+' onchange="mdChk(this,\''+esc(p.pageId)+'\')"></td>'+
-      '<td>'+esc(p.client)+'</td><td>'+esc(p.delDate)+'</td><td class="n">'+won(p.amt)+'</td><td class="n">'+won(p.qty)+'</td>'+
-      '<td><input class="sm" type="number" value="'+(MDT.pick[p.pageId].amount||p.amt)+'" style="width:130px" oninput="mdAmt(this,\''+esc(p.pageId)+'\')"></td>'+
-      '<td class="mono small">'+esc(String(p.pageId).slice(0,10))+'…</td></tr>';
+  var box=$('mdPages'); if(!box) return;
+  var q=mdNorm(MDT.q), rows=[];
+  (MDT.clients||[]).forEach(function(g){
+    if(q && mdNorm(g.client).indexOf(q)<0) return;
+    (g.pages||[]).forEach(function(p){ rows.push(p); });
   });
-  h+='</tbody></table>';
+  if(!rows.length){
+    box.innerHTML='<div class="empty">'+(q?('「'+esc(MDT.q)+'」와 이름이 맞는 미수 영수증이 없습니다 — 이름을 줄여 다시 검색해 보세요 (예: 함스)'):'보여줄 미수 영수증이 없습니다')+'</div>';
+    mdSum(); return;
+  }
+  rows=rows.slice(0,200);
+  var h='<table><thead><tr><th>선택</th><th>거래처</th><th>납품일자</th><th class="n">미수잔액</th><th class="n">출고량</th><th class="n">배분예정</th><th>페이지ID</th></tr></thead><tbody>';
+  rows.forEach(function(p){
+    var k=p.pageId; if(!MDT.pick[k]) MDT.pick[k]={checked:false,amount:0};
+    if(p.locked){
+      h+='<tr style="opacity:.55"><td><input type="checkbox" disabled title="부분적립 진행 중 — 잔액 입금 시 자동 완납"></td>'+
+        '<td>'+esc(p.client)+'</td><td>'+esc(p.delDate)+'</td><td class="n">'+won(p.balance)+'</td><td class="n">'+won(p.qty)+'</td>'+
+        '<td class="n small">부분적립 진행중</td><td class="mono small">'+esc(String(k).slice(0,10))+'…</td></tr>';
+      return;
+    }
+    h+='<tr><td><input type="checkbox" class="mdck" '+(MDT.pick[k].checked?'checked':'')+' data-pid="'+esc(k)+'" onchange="mdChk(this)"></td>'+
+      '<td>'+esc(p.client)+'</td><td>'+esc(p.delDate)+'</td><td class="n">'+won(p.balance)+'</td><td class="n">'+won(p.qty)+'</td>'+
+      '<td class="n" id="mda_'+esc(k)+'">'+(MDT.pick[k].amount?won(MDT.pick[k].amount):'-')+'</td>'+
+      '<td class="mono small">'+esc(String(k).slice(0,10))+'…</td></tr>';
+  });
+  h+='</tbody></table><div class="small" style="margin-top:6px">※ 표 숫자는 <b>미수잔액</b>입니다. 실제 분배 금액은 [🔎 배분 미리보기]가 정합니다.</div>';
   box.innerHTML=h; mdSum();
 }
-function mdChk(el,pid){ if(!MDT.pick[pid]) MDT.pick[pid]={checked:false,amount:0}; MDT.pick[pid].checked=el.checked; mdSum(); }
-function mdAmt(el,pid){ if(MDT.pick[pid]) MDT.pick[pid].amount=Number(el.value||0); mdSum(); }
+function mdChk(el){
+  var pid=el.getAttribute('data-pid'); if(!MDT.pick[pid]) MDT.pick[pid]={checked:false,amount:0};
+  MDT.pick[pid].checked=el.checked;
+  MDT.prev=null; var b=$('mdPrevBox'); if(b) b.innerHTML=''; mdDisable();
+  var cell=$('mda_'+pid); if(cell) cell.innerHTML='-';
+  for(var k in MDT.pick) MDT.pick[k].amount=0;
+  mdSum();
+}
 function mdSum(){
-  var s=0,n=0; for(var k in MDT.pick){ if(MDT.pick[k].checked){ s+=Number(MDT.pick[k].amount||0); n++; } }
-  var b=$('mdSum'); if(b) b.innerHTML='선택 '+n+'건 · 합계 <b>'+won(s)+'</b>원 / 입금 <b>'+won(MDT.cur?MDT.cur.amount:0)+'</b>원'+(MDT.cur&&s>MDT.cur.amount?' <b style="color:#b3261e">입금액 초과 — 차단됩니다</b>':'');
+  var n=mdPicked().length; var b=$('mdSum'); if(!b) return;
+  var amt=MDT.cur?Number(MDT.cur.amount||0):0;
+  if(MDT.prev&&MDT.prev.ok){
+    b.innerHTML='체크 '+n+'건 · 배분합계 <b>'+won(MDT.prev.sum)+'</b>원 / 쓸 수 있는 예산 <b>'+won(MDT.prev.budget)+'</b>원'+(MDT.prev.remain>100?' · 남음 <b>'+won(MDT.prev.remain)+'</b>원':'');
+  }else{
+    b.innerHTML='체크 '+n+'건 / 입금 <b>'+won(amt)+'</b>원 — [🔎 배분 미리보기]를 누르면 금액이 저절로 배분됩니다';
+  }
+}
+function mdPreview(){
+  var md=MDT.cur; if(!md) return;
+  var ids=mdPicked(); if(!ids.length){ toast('영수증을 먼저 체크하세요'); return; }
+  var box=$('mdPrevBox'); if(box) box.innerHTML='<div class="empty">계산 중… (아무것도 바뀌지 않습니다)</div>';
+  mdDisable();
+  post({action:'md_preview',mdId:md.id,allocs:ids.map(function(pid){ return {pageId:pid,amount:0}; }),payDate:md.tx},function(err,data){
+    if(err||!data||!data.ok){
+      MDT.prev=null;
+      if(box) box.innerHTML='<div class="badbox">'+esc((err&&err.message)||(data&&data.msg)||'미리보기 실패')+'</div>';
+      mdSum(); return;
+    }
+    MDT.prev=data;
+    var h='<div class="okbox" style="margin-bottom:6px"><b>배분 미리보기 — 아직 아무것도 기록하지 않았습니다.</b> 입금 '+won(data.rxAmt)+'원'+(data.already?' (이미 기록 '+won(data.already)+'원)':'')+' → 쓸 수 있는 예산 <b>'+won(data.budget)+'</b>원</div>';
+    h+='<table><thead><tr><th>거래처</th><th>납품일자</th><th class="n">잔액</th><th class="n">이번 배분</th><th>결과</th><th class="n">분배 후 잔액</th></tr></thead><tbody>';
+    (data.lines||[]).forEach(function(x){
+      h+='<tr><td>'+esc(x.client)+'</td><td>'+esc(x.delDate)+'</td><td class="n">'+won(x.balance)+'</td><td class="n"><b>'+won(x.alloc)+'</b></td>'+
+        '<td>'+(x.alloc<=0?'<span style="color:#94a3b8">이번엔 기록 안 함</span>':(x.full?'<b style="color:#0f766e">전액 — 도장 찍음 ✍️</b>':'<b style="color:#b45309">부분 — 도장 안 찍고 적립만</b>'))+'</td>'+
+        '<td class="n">'+won(x.after)+'</td></tr>';
+    });
+    h+='</tbody></table>';
+    h+='<div class="note" style="margin-top:6px">합계 <b>'+won(data.sum)+'</b>원'+(data.remain>100?' · 남는 돈 <b>'+won(data.remain)+'</b>원 ('+esc(data.note||'')+')':'')+' · 입금일자(도장) <b>'+esc(data.payDate||'')+'</b>';
+    if(data.partialCnt) h+='<br>부분(잔액 미달) 1건은 노션에 도장을 찍지 않고 <b>26_부분입금_누적</b>에 “적립”만 해 둡니다 — 잔액이 들어오면 자동 완납됩니다.';
+    h+='</div>';
+    if(box) box.innerHTML=h;
+    for(var k in MDT.pick) MDT.pick[k].amount=0;
+    (data.lines||[]).forEach(function(x){ if(MDT.pick[x.pageId]) MDT.pick[x.pageId].amount=x.alloc;
+      var c=$('mda_'+x.pageId); if(c) c.innerHTML=x.alloc?won(x.alloc):'-'; });
+    mdEnable(); mdSum();
+  });
 }
 function mdExec(){
   var md=MDT.cur; if(!md) return;
+  if(!MDT.prev||!MDT.prev.ok){ toast('먼저 [🔎 배분 미리보기]를 눌러 계산 결과를 확인하세요'); return; }
   var allocs=[];
-  for(var pid in MDT.pick){ if(MDT.pick[pid].checked&&Number(MDT.pick[pid].amount)>0) allocs.push({ pageId:pid, amount:Number(MDT.pick[pid].amount) }); }
-  if(!allocs.length){ toast('분배할 페이지를 체크하세요'); return; }
-  if(!confirm('총 '+allocs.length+'개 페이지에 나눠 기록합니다. 실행할까요?')) return;
+  (MDT.prev.lines||[]).forEach(function(x){ if(x.alloc>0) allocs.push({pageId:x.pageId, amount:x.alloc}); });
+  if(!allocs.length){ toast('기록할 페이지가 없습니다'); return; }
+  var msg='아래 내용으로 노션에 기록합니다.\n\n';
+  allocs.forEach(function(a){ var L=(MDT.prev.lines||[]).filter(function(x){return x.pageId===a.pageId;})[0]||{};
+    msg+='· '+L.delDate+'  '+won(a.amount)+'원 → '+(L.full?'전액 도장':'부분 적립(도장 없음)')+'\n'; });
+  msg+='\n합계 '+won(MDT.prev.sum)+'원 / 입금일자 '+MDT.prev.payDate+'\n실행할까요?';
+  if(!confirm(msg)) return;
   post({action:'md_exec',mdId:md.id,allocs:allocs,payDate:md.tx},function(err,data){
     if(err){ toast('실패: '+(err&&err.message)); return; }
-    toast(data.msg||'완료');
-    mdClose(); mdRefresh();
+    toast((data&&data.msg)||'완료');
+    MDT.prev=null; mdClose(); mdRefresh();
   });
 }
 if($('btnMdRefresh')) $('btnMdRefresh').onclick=mdRefresh;
-/* ════════ ★ v10.0-MD 추가 끝 ════════ */
+/* ════════ ★ v10.0-MD v2 추가 끝 ════════ */
+
+
+
 
 </script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79","spa":2}' crossorigin="anonymous"></script>
