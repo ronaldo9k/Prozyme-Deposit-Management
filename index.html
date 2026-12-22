@@ -888,7 +888,7 @@ footer{text-align:center;font-size:11px;color:#9aa7ba;padding:16px 10px 30px}
  *   · 키(FZ_KEY)는 기본 ''. 서버(Code.gs authKey_)는 API_KEY 속성이 비어 있으면 통과.
  *   · 주소를 바꿀 때는 이 한 줄만 고쳐서 다시 올리면 된다.
  * ══════════════════════════════════════════════════════════════════════════════ */
-var GAS_URL='https://script.google.com/macros/s/AKfycbzcYm3gLc4nfYgmt0h8ogRN-tRGcJZMYGeVxL8b-VAmS-uL6OgF3R1x0MJIVNoiHNZMUg/exec';
+var GAS_URL='https://script.google.com/macros/s/AKfycbwZviOo38FCUEtRknJhf6GApJQkI6kX_2EJYHyVEq1ci4TNuhuju0ahRWqjRKeOViIKhQ/exec';
 var FZ_KEY='01083306044';
 var S = { url: GAS_URL, key: FZ_KEY };
 var DATE_NH_START='2026-11-07', DATE_NOTION_START='2025-12-29';
@@ -4190,21 +4190,18 @@ function mdRenderPages(){
     mdSum(); return;
   }
   rows=rows.slice(0,200);
-  var h='<table><thead><tr><th>선택</th><th>거래처</th><th>납품일자</th><th class="n">미수잔액</th><th class="n">출고량</th><th class="n">배분예정</th><th>페이지ID</th></tr></thead><tbody>';
+  var h='<table><thead><tr><th>선택</th><th>거래처</th><th>납품일자</th><th class="n">미수잔액</th><th class="n">진행 적립</th><th class="n">출고량</th><th class="n">배분예정</th><th>페이지ID</th></tr></thead><tbody>';
   rows.forEach(function(p){
     var k=p.pageId; if(!MDT.pick[k]) MDT.pick[k]={checked:false,amount:0};
-    if(p.locked){
-      h+='<tr style="opacity:.55"><td><input type="checkbox" disabled title="부분적립 진행 중 — 잔액 입금 시 자동 완납"></td>'+
-        '<td>'+esc(p.client)+'</td><td>'+esc(p.delDate)+'</td><td class="n">'+won(p.balance)+'</td><td class="n">'+won(p.qty)+'</td>'+
-        '<td class="n small">부분적립 진행중</td><td class="mono small">'+esc(String(k).slice(0,10))+'…</td></tr>';
-      return;
-    }
-    h+='<tr><td><input type="checkbox" class="mdck" '+(MDT.pick[k].checked?'checked':'')+' data-pid="'+esc(k)+'" onchange="mdChk(this)"></td>'+
-      '<td>'+esc(p.client)+'</td><td>'+esc(p.delDate)+'</td><td class="n">'+won(p.balance)+'</td><td class="n">'+won(p.qty)+'</td>'+
+    var prog=Number(p.acc||0)>100;   /* ★ 부분적립 진행 중이어도 체크 가능 (이어받아 완납) */
+    h+='<tr'+(prog?' style="background:#fff7ed"':'')+'><td><input type="checkbox" class="mdck" '+(MDT.pick[k].checked?'checked':'')+' data-pid="'+esc(k)+'" onchange="mdChk(this)"></td>'+
+      '<td>'+esc(p.client)+'</td><td>'+esc(p.delDate)+'</td><td class="n">'+won(p.balance)+'</td>'+
+      '<td class="n">'+(prog?'<b style="color:#b45309">'+won(p.acc)+'</b>':'-')+'</td>'+
+      '<td class="n">'+won(p.qty)+'</td>'+
       '<td class="n" id="mda_'+esc(k)+'">'+(MDT.pick[k].amount?won(MDT.pick[k].amount):'-')+'</td>'+
       '<td class="mono small">'+esc(String(k).slice(0,10))+'…</td></tr>';
   });
-  h+='</tbody></table><div class="small" style="margin-top:6px">※ 표 숫자는 <b>미수잔액</b>입니다. 실제 분배 금액은 [🔎 배분 미리보기]가 정합니다.</div>';
+  h+='</tbody></table><div class="small" style="margin-top:6px">※ 표 숫자는 <b>미수잔액</b>입니다. 주황색 줄은 <b>부분적립이 이미 쌓인 영수증</b> — 이번 입금으로 100%가 되면 [분배 실행] 때 노션에 도장(입금일자)이 찍힙니다.</div>';
   box.innerHTML=h; mdSum();
 }
 function mdChk(el){
@@ -4240,7 +4237,7 @@ function mdPreview(){
     h+='<table><thead><tr><th>거래처</th><th>납품일자</th><th class="n">잔액</th><th class="n">이번 배분</th><th>결과</th><th class="n">분배 후 잔액</th></tr></thead><tbody>';
     (data.lines||[]).forEach(function(x){
       h+='<tr><td>'+esc(x.client)+'</td><td>'+esc(x.delDate)+'</td><td class="n">'+won(x.balance)+'</td><td class="n"><b>'+won(x.alloc)+'</b></td>'+
-        '<td>'+(x.alloc<=0?'<span style="color:#94a3b8">이번엔 기록 안 함</span>':(x.full?'<b style="color:#0f766e">전액 — 도장 찍음 ✍️</b>':'<b style="color:#b45309">부분 — 도장 안 찍고 적립만</b>'))+'</td>'+
+        '<td>'+(x.alloc<=0?'<span style="color:#94a3b8">이번엔 기록 안 함</span>':(x.mode==='완납'?'<b style="color:#0f766e">이어받아 완납 — 도장 찍음 ✍️</b>':(x.full?'<b style="color:#0f766e">전액 — 도장 찍음 ✍️</b>':'<b style="color:#b45309">부분 — 도장 안 찍고 적립만</b>')))+'</td>'+
         '<td class="n">'+won(x.after)+'</td></tr>';
     });
     h+='</tbody></table>';
