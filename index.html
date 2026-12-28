@@ -894,7 +894,7 @@ footer{text-align:center;font-size:11px;color:#9aa7ba;padding:16px 10px 30px}
  *   · 키(FZ_KEY)는 기본 ''. 서버(Code.gs authKey_)는 API_KEY 속성이 비어 있으면 통과.
  *   · 주소를 바꿀 때는 이 한 줄만 고쳐서 다시 올리면 된다.
  * ══════════════════════════════════════════════════════════════════════════════ */
-var GAS_URL='https://script.google.com/macros/s/AKfycbwxe1xPpStJrQ9aN1-U5vSuhWp7Sd5Af9gWr13wie5PHM-c1rp3GLniprI1w8n6CheLvg/exec';
+var GAS_URL='https://script.google.com/macros/s/AKfycbwHFeS883Hm5fV4QHjt_K0OmZa1d1_4n_yQS7OVJsssYmRDsUSj7eVU8t-wdcLASVYd_Q/exec';
 var FZ_KEY='01083306044';
 var S = { url: GAS_URL, key: FZ_KEY };
 var DATE_NH_START='2026-11-07', DATE_NOTION_START='2025-12-29';
@@ -918,7 +918,7 @@ function fyh(v){ var s=String(v==null?'':v).trim(); if(RE_FMT_YMD.test(s)) retur
 function fmo(v){ var s=String(v==null?'':v).trim(); if(/^\d{2}\.\d{2}$/.test(s)) return s; var m=s.match(/(\d{4})[-.\/]?(\d{2})/); return (m&&m[2])? m[0].slice(2,4)+'.'+m[2] : s; }  /* YY.MM */
 function toast(m,ms){ var t=document.createElement('div'); t.className='toast'; t.textContent=m; document.body.appendChild(t);
   setTimeout(function(){ if(t.parentNode) t.parentNode.removeChild(t); }, ms||2800); }
-function ymd(v){ if(!v) return ''; var s=String(v); var m=s.match(/(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})/); if(m){ return m[1]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[3]).slice(-2); } return s.slice(0,10); }
+function ymd(v){ if(!v) return ''; var s=String(v); if(/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0,10); var m=s.match(/(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})/); if(m){ return m[1]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[3]).slice(-2); } return ''; /* ★ v10.0 최종 [FINAL-2] 해석 불가 텍스트를 그대로 잘라 쓰지 않는다 */ }
 
 /* ── 통신 ── */
 var seq=0;
