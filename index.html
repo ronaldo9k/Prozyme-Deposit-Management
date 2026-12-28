@@ -81,6 +81,14 @@ tr:hover td{background:#fafcff}
 .badbox{background:#fdf1f0;border:1px solid #f3cfcc;color:#a5281e;border-radius:10px;padding:10px 12px;font-size:12.3px;line-height:1.6}
 .tag{display:inline-block;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;background:#eef2f9;color:#40527a}
 .tag.ok{background:#e7f6ec;color:#0f7a3d}.tag.warn{background:#fdf1dc;color:#8a5a08}.tag.bad{background:#fdeceb;color:#a5281e}
+/* ★ v10.0 최종 [FINAL-4] 「반영실패·Error」를 한눈에 — 빨간 음영 줄 + 굵은 빨간 태그 */
+.stTag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;white-space:nowrap}
+.stTagOk{background:#e7f6ec;color:#0f7a3d}
+.stTagWarn{background:#fdf1dc;color:#8a5a08}
+.stTagBad{background:#fdeceb;color:#a5281e;box-shadow:0 0 0 1px #efb1ab inset}
+tr.rowBad td{background:#fff1f0 !important;box-shadow:inset 4px 0 0 #d93025}
+tr.rowBad:hover td{background:#ffe4e1 !important}
+.recBadNote{background:#fdf1f0;border:1px solid #f3cfcc;color:#a5281e;border-radius:10px;padding:8px 11px;font-size:12px;font-weight:800;margin-bottom:8px}
 .tag.mute{background:#eef1f6;color:#7a879b}
 .f{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:8px}
 input,select{font-family:inherit;font-size:13px;padding:9px 10px;border:1px solid #d6deea;border-radius:10px;background:#fff;color:var(--ink)}
@@ -894,7 +902,7 @@ footer{text-align:center;font-size:11px;color:#9aa7ba;padding:16px 10px 30px}
  *   · 키(FZ_KEY)는 기본 ''. 서버(Code.gs authKey_)는 API_KEY 속성이 비어 있으면 통과.
  *   · 주소를 바꿀 때는 이 한 줄만 고쳐서 다시 올리면 된다.
  * ══════════════════════════════════════════════════════════════════════════════ */
-var GAS_URL='https://script.google.com/macros/s/AKfycbwHFeS883Hm5fV4QHjt_K0OmZa1d1_4n_yQS7OVJsssYmRDsUSj7eVU8t-wdcLASVYd_Q/exec';
+var GAS_URL='https://script.google.com/macros/s/AKfycbyOGYrTS7CGtvKUa82yT9FrfrlHoW545HoPPMGMSpTKG1F3gjZHvKxp3TUZpenYnWdubw/exec';
 var FZ_KEY='01083306044';
 var S = { url: GAS_URL, key: FZ_KEY };
 var DATE_NH_START='2026-11-07', DATE_NOTION_START='2025-12-29';
@@ -3144,7 +3152,9 @@ function renderRecentTable(){
   var all=(window._recentRows||[]);
   var pu=!!window._recentPu;
   var rec=pu?all.filter(isPuroRow):all;
-  var h='<div class="tw"><table><thead><tr><th class="no">No.</th><th>거래일시</th><th>구분</th><th class="n">금액</th><th>입금자</th><th>거래처</th><th>상태</th><th>비고</th></tr></thead><tbody>';
+  var nBad=rec.filter(recentBad).length;
+  var h=(nBad?'<div class="recBadNote">⚠ 이 목록에 <b>반영실패(Error) '+nBad+'건</b> 이 있습니다 — 빨간 줄로 표시된 행을 확인하세요. (노션 「입금일자」 기록이 실패한 건)</div>':'')+'<div class="tw"><table><thead>
+<tr><th class="no">No.</th><th>거래일시</th><th>구분</th><th class="n">금액</th><th>입금자</th><th>거래처</th><th>상태</th><th>비고</th></tr></thead><tbody>';
   if(!rec.length) h+='<tr><td colspan="8"><div class="empty">'+(pu?'푸로찜 관련(거래처 연결) 내역이 없습니다. 위 [전체 내역 보기] 로 돌아갈 수 있습니다.':'데이터 없음')+'</div></td></tr>';
   rec.forEach(function(r,i){
     var cl=r.client||'';
@@ -3157,7 +3167,9 @@ function renderRecentTable(){
   });
   h+='</tbody></table></div>';
   $('recent').innerHTML=h;
-  $('recentSub').textContent=(pu?('푸로찜 관련 '+rec.length+'건 / 전체 '+all.length+'건'):('최근 '+rec.length+'건'))+' · 거래처 없으면 [+ 연결]';
+  $('recentSub').textContent=(pu?('푸로찜 관련 '+rec.length+'건 / 전체 '+all.length+'건'):('최근 '+rec.length+'건'))+' · 거래처 없으면 [+ 연결]'+(nBad?(' · ⚠ 반영실패 '+nBad+'건'):'');
+  try{ $('recentSub').style.color = nBad ? '#a5281e' : ''; }catch(eC){}
+
   var bt=$('btnRecentPu');
   if(bt){ bt.textContent=pu?'전체 내역 보기':'푸로찜 관련 내역만 보기';
     bt.style.background=pu?'#14203a':''; bt.style.color=pu?'#fff':''; }
@@ -3172,8 +3184,17 @@ function renderRecentTable(){
   }
 }
 /* ★ v10.0 최종 [강제연동] : 상태 셀 렌더링 — 검토 입금 건에만 버튼 표시 */
+function recentBad(r){
+  /* ★ v10.0 최종 [FINAL-4] 상태가 '반영실패·Error·오류' 면 true (상태 우선, 없으면 비고도 본다) */
+  var st=String((r&&r.status)||''), nt=String((r&&r.note)||'');
+  if(/반영실패|[Ee]rror|오류|실패|Notion\s*4\d\d|불일치|차단/.test(st)) return true;
+  return /반영실패|Notion\s*4\d\d|[Ee]rror/.test(nt);
+}
 function recentStatusCell(r){
-  var s=esc(r.status||'대기');
+  /* ★ v10.0 최종 [FINAL-4] 상태별 색 태그 — 반영실패·Error 빨강 / 검토·대기 노랑 / 그 외 초록 */
+  var raw=String(r.status||'대기');
+  var cls=recentBad(r)?'stTagBad':((/검토|대기|재반영|보류/.test(raw))?'stTagWarn':'stTagOk');
+  var s='<span class="stTag '+cls+'">'+esc(raw)+'</span>';
   if(r.id && r.status==='검토' && String(r.dir||'').indexOf('입금')>=0){
     s+=' <button class="btn sm v9force" data-id="'+esc(r.id)+'" style="background:#b3261e;color:#fff;font-weight:800;padding:3px 8px;margin-left:4px">⚡ 강제연동</button>';
   }
@@ -3277,7 +3298,8 @@ function loadVerify(){
       rows.forEach(function(r,i){
         var cls=r.verdict==='정상'?'ok':(r.verdict==='확인필요'?'warn':(r.verdict==='참고(출금)'?'mute':'bad'));
         var pd=(r.notion&&r.notion.pages&&r.notion.pages.length)?(r.notion.pages[0].date||''):'';
-        h+='<tr><td class="no">'+(i+1)+'</td><td>'+esc(fyh(r.txAt))+'</td><td>'+esc(r.name||'이름없음')+'</td>'+
+    h+='<tr'+(recentBad(r)?' class="rowBad"':'')+'><td class="no">'+(i+1)+'</td><td>'+esc(fyh(r.txAt))+'</td>
+<td>'+esc(r.name||'이름없음')+'</td>'+
           '<td class="n">'+esc(v9money(r.amount))+'</td><td>'+esc(r.client||'미연결')+'</td>'+
           '<td style="font-size:11.5px">'+esc(String(r.note||'').slice(0,30)||'-')+'</td>'+
           '<td><span class="tag '+cls+'">'+esc(r.verdict||'-')+'</span></td><td>'+esc(pd?fyy(pd):'미기록')+'</td>'+
