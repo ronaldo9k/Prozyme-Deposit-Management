@@ -3153,8 +3153,7 @@ function renderRecentTable(){
   var pu=!!window._recentPu;
   var rec=pu?all.filter(isPuroRow):all;
   var nBad=rec.filter(recentBad).length;
-  var h=(nBad?'<div class="recBadNote">⚠ 이 목록에 <b>반영실패(Error) '+nBad+'건</b> 이 있습니다 — 빨간 줄로 표시된 행을 확인하세요. (노션 「입금일자」 기록이 실패한 건)</div>':'')+'<div class="tw"><table><thead>
-<tr><th class="no">No.</th><th>거래일시</th><th>구분</th><th class="n">금액</th><th>입금자</th><th>거래처</th><th>상태</th><th>비고</th></tr></thead><tbody>';
+  var h=(nBad?'<div class="recBadNote">⚠ 이 목록에 <b>반영실패(Error) '+nBad+'건</b> 이 있습니다 — 빨간 줄로 표시된 행을 확인하세요. (노션 「입금일자」 기록이 실패한 건)</div>':'')+'<div class="tw"><table><thead><tr><th class="no">No.</th><th>거래일시</th><th>구분</th><th class="n">금액</th><th>입금자</th><th>거래처</th><th>상태</th><th>비고</th></tr></thead><tbody>';
   if(!rec.length) h+='<tr><td colspan="8"><div class="empty">'+(pu?'푸로찜 관련(거래처 연결) 내역이 없습니다. 위 [전체 내역 보기] 로 돌아갈 수 있습니다.':'데이터 없음')+'</div></td></tr>';
   rec.forEach(function(r,i){
     var cl=r.client||'';
@@ -3298,8 +3297,7 @@ function loadVerify(){
       rows.forEach(function(r,i){
         var cls=r.verdict==='정상'?'ok':(r.verdict==='확인필요'?'warn':(r.verdict==='참고(출금)'?'mute':'bad'));
         var pd=(r.notion&&r.notion.pages&&r.notion.pages.length)?(r.notion.pages[0].date||''):'';
-    h+='<tr'+(recentBad(r)?' class="rowBad"':'')+'><td class="no">'+(i+1)+'</td><td>'+esc(fyh(r.txAt))+'</td>
-<td>'+esc(r.name||'이름없음')+'</td>'+
+    h+='<tr'+(recentBad(r)?' class="rowBad"':'')+'><td class="no">'+(i+1)+'</td><td>'+esc(fyh(r.txAt))+'</td><td>'+esc(r.name||'이름없음')+'</td>'+
           '<td class="n">'+esc(v9money(r.amount))+'</td><td>'+esc(r.client||'미연결')+'</td>'+
           '<td style="font-size:11.5px">'+esc(String(r.note||'').slice(0,30)||'-')+'</td>'+
           '<td><span class="tag '+cls+'">'+esc(r.verdict||'-')+'</span></td><td>'+esc(pd?fyy(pd):'미기록')+'</td>'+
